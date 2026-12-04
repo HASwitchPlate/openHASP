@@ -69,6 +69,11 @@ void font_setup()
         LOG_ERROR(TAG_FONT, F("FreeType " D_SERVICE_START_FAILED));
     }
 #elif HASP_TARGET_PC
+    if(lv_freetype_init(0, 0, 0)) {
+        LOG_VERBOSE(TAG_FONT, F("FreeType " D_SERVICE_STARTED));
+    } else {
+        LOG_ERROR(TAG_FONT, F("FreeType " D_SERVICE_START_FAILED));
+    }
 #else
 #endif
 
@@ -93,11 +98,11 @@ static void font_release(void* node)
 {
     hasp_font_info_t* font_p = (hasp_font_info_t*)node;
     if(font_p->font) {
-        if(font_p->type = 1) { // It's a FreeType font
+        if(font_p->type > 0) { // It's a FreeType font
 #if(HASP_USE_FREETYPE > 0)
             lv_ft_font_destroy(font_p->font);
 #endif
-        } else if(font_p->type = 0) { // It's a binary font
+        } else if(font_p->type == 0) { // It's a binary font
             hasp_font_free(font_p->font);
         }
     }
@@ -167,7 +172,7 @@ static lv_font_t* font_add_to_list(const char* payload)
     char* name_p      = NULL;
     uint8_t font_type = 0;
 
-#if defined(ARDUINO_ARCH_ESP32) && (HASP_USE_FREETYPE > 0)
+#if (defined(ARDUINO_ARCH_ESP32) || HASP_TARGET_PC) && (HASP_USE_FREETYPE > 0)
     char* ext[] = {"ttf", "otf"};
     for(size_t i = 0; i < 2; i++) {
         if(!font) {
@@ -209,7 +214,7 @@ static lv_font_t* font_add_to_list(const char* payload)
         }
     }
 
-#if 1 || defined(ESP32S3)
+#if defined(ARDUINO_ARCH_ESP32)
     if(!font) {
         strcpy(filename, "default");
         uint16_t size = atoi(payload);
