@@ -26,7 +26,7 @@ typedef struct
 #include "hasp_mem.h"
 #include "font/hasp_font_loader.h"
 
-#if defined(ARDUINO_ARCH_ESP32) && (HASP_USE_FREETYPE > 0) // && defined(ESP32S3)
+#if (defined(ARDUINO_ARCH_ESP32) || HASP_TARGET_PC) && (HASP_USE_FREETYPE > 0) // && defined(ESP32S3)
 // #if ESP_FLASH_SIZE > 4
 extern const uint8_t OPENHASP_TTF_START[] asm("_binary_data_openhasp_ttf_start");
 extern const uint8_t OPENHASP_TTF_END[] asm("_binary_data_openhasp_ttf_end");
@@ -214,7 +214,7 @@ static lv_font_t* font_add_to_list(const char* payload)
         }
     }
 
-#if defined(ARDUINO_ARCH_ESP32)
+#if defined(ARDUINO_ARCH_ESP32) || HASP_TARGET_PC
     if(!font) {
         strcpy(filename, "default");
         uint16_t size = atoi(payload);
