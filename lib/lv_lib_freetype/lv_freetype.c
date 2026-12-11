@@ -17,7 +17,7 @@
 #include FT_OUTLINE_H
 
 #include "lv_freetype.h"
-#if LV_FREETYPE_CACHE_SIZE >= 0
+#if (LV_FREETYPE_CACHE_SIZE >= 0) && defined(ARDUINO_ARCH_ESP32)
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -682,7 +682,11 @@ static bool lv_ft_font_init_nocache(lv_ft_info_t* info)
     lv_font_t* font = dsc->font;
     font->dsc       = dsc;
     // font->get_glyph_dsc = get_glyph_dsc_cb_nocache;
+    #if (LV_FREETYPE_CACHE_SIZE >= 0) && defined(ARDUINO_ARCH_ESP32)
+    font->get_glyph_dsc = get_glyph_dsc_cb;
+    #else
     font->get_glyph_dsc = get_glyph_dsc_cb_nocache;
+    #endif
     font->get_glyph_bitmap = get_glyph_bitmap_cb_nocache;
     font->line_height      = (face->size->metrics.height >> 6);
     font->base_line        = -(face->size->metrics.descender >> 6);
