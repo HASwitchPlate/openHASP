@@ -55,6 +55,12 @@ class ArduinoGfx : BaseTft {
   private:
     uint32_t tft_driver;
 
+#if defined(AXS15231B_DRIVER)
+    // tft points to a PSRAM canvas; the panel is only written to by canvas flushes
+    Arduino_TFT* panel      = NULL;
+    uint8_t canvas_rotation = 0; // used for the boot logo, LVGL rotates on its own
+#endif
+
     uint32_t get_tft_driver();
     uint32_t get_touch_driver();
 

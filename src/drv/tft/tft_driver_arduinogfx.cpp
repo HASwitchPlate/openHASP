@@ -9,6 +9,10 @@
 #include "Arduino_RGB_Display_mod.h"
 #include "Arduino_PCA9535SWSPI.h"
 
+#if defined(AXS15231B_DRIVER)
+#include "axs15231b_jc3248w535.h"
+#endif
+
 namespace dev {
 
 void tftPinInfo(const __FlashStringHelper* pinfunction, int8_t pin)
@@ -25,7 +29,15 @@ void ArduinoGfx::init(int w, int h)
 {
     LOG_TRACE(TAG_TFT, F(D_SERVICE_STARTING));
 
-#if(TFT_WIDTH == 170) && (TFT_HEIGHT == 320)
+#if defined(AXS15231B_DRIVER)
+    Arduino_DataBus* bus = new Arduino_ESP32QSPI(TFT_CS, TFT_SCK, TFT_D0, TFT_D1, TFT_D2, TFT_D3);
+    panel                = new Arduino_AXS15231B_JC3248W535(bus);
+    tft                  = new Arduino_Canvas(TFT_WIDTH, TFT_HEIGHT, panel);
+    if(!tft->begin(SPI_FREQUENCY)) { // also allocates the frame buffer
+        LOG_FATAL(TAG_TFT, F("Display or frame buffer init failed"));
+    }
+
+#elif(TFT_WIDTH == 170) && (TFT_HEIGHT == 320)
     Arduino_DataBus* bus = new Arduino_ESP32PAR8(TFT_DC, TFT_CS, TFT_WR, TFT_RD, TFT_D0, TFT_D1, TFT_D2, TFT_D3, TFT_D4,
                                                  TFT_D5, TFT_D6, TFT_D7);
     tft = new Arduino_ST7789(bus, TFT_RST /* RST */, TFT_ROTATION /* rotation */, true /* IPS */, TFT_WIDTH /* width */,
@@ -275,16 +287,29 @@ void ArduinoGfx::splashscreen()
     lv_color_t fgColor = lv_color_make(fg[0], fg[1], fg[2]);
     lv_color_t bgColor = lv_color_make(bg[0], bg[1], bg[2]);
 
+#if defined(AXS15231B_DRIVER)
+    tft->setRotation(canvas_rotation);
+#endif
+
     tft->fillScreen(bgColor.full);
     int x = (tft->width() - logoWidth) / 2;
     int y = (tft->height() - logoHeight) / 2;
     tft->drawXBitmap(x, y, logoImage, logoWidth, logoHeight, fgColor.full);
+
+#if defined(AXS15231B_DRIVER)
+    tft->setRotation(0); // LVGL draws in native portrait coordinates
+    tft->flush();
+#endif
 }
 
 void ArduinoGfx::set_rotation(uint8_t rotation)
 {
     LOG_VERBOSE(TAG_TFT, F("Rotation    : %d"), rotation);
+#if defined(AXS15231B_DRIVER)
+    canvas_rotation = (4 + rotation - TFT_ROTATION) % 4; // no hardware rotation
+#else
     tft->setRotation(rotation);
+#endif
 }
 
 void ArduinoGfx::set_invert(bool invert)
@@ -293,7 +318,11 @@ void ArduinoGfx::set_invert(bool invert)
     memcpy_P(buffer, invert ? PSTR(D_YES) : PSTR(D_NO), sizeof(buffer));
 
     LOG_VERBOSE(TAG_TFT, F("Invert Color: %s"), buffer);
+#if defined(AXS15231B_DRIVER)
+    panel->invertDisplay(invert);
+#else
     tft->invertDisplay(invert);
+#endif
 }
 
 /* Update TFT */
@@ -306,6 +335,11 @@ void IRAM_ATTR ArduinoGfx::flush_pixels(lv_disp_drv_t* disp, const lv_area_t* ar
     tft->draw16bitBeRGBBitmap(area->x1, area->y1, (uint16_t*)&color_p->full, w, h);
 #else
     tft->draw16bitRGBBitmap(area->x1, area->y1, (uint16_t*)&color_p->full, w, h);
+#endif
+
+#if defined(AXS15231B_DRIVER)
+    // Send the whole frame once, after the last area of this refresh
+    if(lv_disp_flush_is_last(disp)) tft->flush();
 #endif
 
     lv_disp_flush_ready(disp);
@@ -324,6 +358,10 @@ bool ArduinoGfx::is_driver_pin(uint8_t pin)
 #endif
 #ifdef TFT_SCLK
        || (pin == TFT_SCLK)
+#endif
+#if defined(AXS15231B_DRIVER)
+       || (pin == TFT_SCK) || (pin == TFT_D0) || (pin == TFT_D1) || (pin == TFT_D2) || (pin == TFT_D3)
+       || (pin == TFT_TE)
 #endif
 #ifdef TFT_CS
        || (pin == TFT_CS)
@@ -462,6 +500,8 @@ const char* ArduinoGfx::get_tft_model()
     return "RM68140";
 #elif defined(NV3041A_DRIVER)
     return "NV3041A";
+#elif defined(AXS15231B_DRIVER)
+    return "AXS15231B";
 #else
     return "Other";
 #endif
@@ -501,6 +541,8 @@ uint32_t ArduinoGfx::get_tft_driver()
     return 0x68140;
 #elif defined(NV3041A_DRIVER)
     return 0x3041A;
+#elif defined(AXS15231B_DRIVER)
+    return 0x15231;
 #else
     return 0x0;
 #endif
