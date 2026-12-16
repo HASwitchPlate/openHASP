@@ -2564,8 +2564,8 @@ void httpStart()
 #if HASP_USE_ETHERNET > 0
     IPAddress ip;
 #if defined(ARDUINO_ARCH_ESP32)
-#if HASP_USE_ETHSPI > 0
-    ip = ETHSPI.localIP();
+#if defined(HASP_ETHERNET)
+    ip = HASP_ETHERNET.localIP();
 #else
     ip = ETH.localIP();
 #endif

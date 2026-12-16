@@ -298,8 +298,13 @@ static WiFiSpiClass WiFi;
 #include "sys/net/hasp_ethernet_esp32.h"
 #if HASP_USE_ETHSPI > 0
 #include <ETHSPI.h>
-#warning Using ESP32 Ethernet SPI W5500
 #define HASP_ETHERNET ETHSPI
+
+#if YCSM43P
+#warning Using ESP32 Ethernet SPI CH390
+#else
+#warning Using ESP32 Ethernet SPI W5500
+#endif
 
 #else
 #define ETH_ADDR 0

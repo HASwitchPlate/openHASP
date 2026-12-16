@@ -37,6 +37,14 @@
 #define ETHSPI_CS_GPIO 15
 #endif
 
+#ifndef ETH_SPI_MAX_XFER
+#ifdef YCSM43P
+#define ETH_SPI_MAX_XFER 2048u
+#else
+#define ETH_SPI_MAX_XFER 0
+#endif
+#endif
+
 class ETHSPIClass {
  private:
   bool initialized;

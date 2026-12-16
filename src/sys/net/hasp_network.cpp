@@ -210,18 +210,8 @@ void network_get_ipaddress(char* buffer, size_t len)
 #endif
 
 #if HASP_USE_ETHERNET > 0
-#if defined(ARDUINO_ARCH_ESP32)
-#if HASP_USE_ETHSPI > 0
-    IPAddress ip = WiFi.localIP();
-#else
-    IPAddress ip = ETH.localIP();
-#endif
-#else
-    IPAddress ip = Ethernet.localIP();
-#endif
-    snprintf_P(buffer, len, PSTR("%d.%d.%d.%d"), ip[0], ip[1], ip[2], ip[3]);
-    return;
-    ethernet_get_ipaddress(buffer, len);
+   ethernet_get_ipaddress(buffer, len);
+   return;
 #endif
 
 #if HASP_USE_WIFI > 0

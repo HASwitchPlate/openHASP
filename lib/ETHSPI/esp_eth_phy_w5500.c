@@ -11,6 +11,9 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
+#if defined(HASP_USE_ETHSPI) && defined(CONFIG_ETH_SPI_ETHERNET_W5500)
+
 #include <string.h>
 #include <stdlib.h>
 #include <sys/cdefs.h>
@@ -253,3 +256,5 @@ esp_eth_phy_t *esp_eth_phy_new_w5500(const eth_phy_config_t *config)
 err:
     return ret;
 }
+
+#endif

@@ -13,6 +13,13 @@
 #include "sdkconfig.h"
 #include "lwip/err.h"
 #include "lwip/dns.h"
+
+#ifdef YCSM43P
+#include "YCSM43P_IoExpander.h"
+#include "esp_eth_mac_ch390_arduino.h"
+#include "esp_eth_phy_ch390_arduino.h"
+#endif
+
 extern void tcpipInit();
 
 ETHSPIClass::ETHSPIClass()
@@ -47,14 +54,6 @@ bool ETHSPIClass::begin(int mosi_io, int miso_io, int sclk_io, int cs_io, int in
  
  eth_netif_spi =  esp_netif_new(&cfg_spi);
 
-
- // Init MAC and PHY configs to default
- eth_mac_config_t mac_config_spi = ETH_MAC_DEFAULT_CONFIG();
- eth_phy_config_t phy_config_spi = ETH_PHY_DEFAULT_CONFIG();
-
- // Install GPIO ISR handler to be able to service SPI Eth modlues interrupts
- gpio_install_isr_service(0);
-
  // Init SPI bus
  spi_device_handle_t spi_handle = NULL;
  spi_bus_config_t buscfg = {
@@ -63,26 +62,71 @@ bool ETHSPIClass::begin(int mosi_io, int miso_io, int sclk_io, int cs_io, int in
   .sclk_io_num = sclk_io,
   .quadwp_io_num = -1,
   .quadhd_io_num = -1,
+  .max_transfer_sz = ETH_SPI_MAX_XFER
  };
 
  if(spi_bus_initialize(ETHSPI_HOST, &buscfg, SPI_DMA_CH_AUTO) != ESP_OK) {
   return false;
  }
 
- // Configure SPI interface and Ethernet driver for specific SPI module
+ // Install GPIO ISR handler to be able to service SPI Eth modlues interrupts
+ gpio_install_isr_service(0);
+
  esp_eth_mac_t *mac_spi;
  esp_eth_phy_t *phy_spi;
+
+#ifdef YCSM43P
+ YCSM43P_IoExpander::instance().ch390ResetPulse();
+
+ spi_device_interface_config_t devcfg = {
+ .command_bits = 1,
+ .address_bits = 7,
+ .mode = 0,
+ .clock_speed_hz = ETHSPI_CLOCK_MHZ * 1000 * 1000,
+ .spics_io_num = -1,
+ .queue_size = 16
+ };
+
+ // Init MAC and PHY configs to default
+ eth_ch390_config_t mac_config_spi = ETH_CH390_DEFAULT_CONFIG(spi_host, &devcfg);
+ eth_phy_config_t phy_config_spi = ETH_PHY_DEFAULT_CONFIG();
+
+ // Set SPI module Int GPIO
+ mac_config_spi.int_gpio_num = ETHSPI_INT_GPIO;
+
+ phy_config_spi.phy_addr = 1;
+ phy_config_spi.reset_gpio_num = -1;
+
+ eth_mac_config_t mac_config = ETH_MAC_DEFAULT_CONFIG();
+ mac_config.sw_reset_timeout_ms = 100;
+ mac_config.rx_task_stack_size = 2048;
+ mac_config.rx_task_prio = 15;
+
+ mac_spi = esp_eth_mac_new_ch390_arduino(&mac_config_spi, &mac_config);
+ phy_spi = esp_eth_phy_new_ch390_arduino(&phy_config_spi);
+
+ esp_eth_config_t eth_config_spi = ETH_DEFAULT_CONFIG(mac_spi, phy_spi);
+
+ esp_err_t ret = esp_eth_driver_install(&eth_config_spi, &eth_handle);
+ if (ret != ESP_OK) {
+   return false;
+ }
+
+#else
+
+ // Init MAC and PHY configs to default
+ eth_mac_config_t mac_config_spi = ETH_MAC_DEFAULT_CONFIG();
+ eth_phy_config_t phy_config_spi = ETH_PHY_DEFAULT_CONFIG();
 
  spi_device_interface_config_t devcfg = {
  .command_bits = 16, // Actually it's the address phase in W5500 SPI frame
  .address_bits = 8,  // Actually it's the control phase in W5500 SPI frame
  .mode = 0,
  .clock_speed_hz = ETHSPI_CLOCK_MHZ * 1000 * 1000,
+ .spics_io_num = cs_io,
  .queue_size = 20
  };
 
- // Set SPI module Chip Select GPIO
- devcfg.spics_io_num = cs_io;
 
  if(spi_bus_add_device(spi_host, &devcfg, &spi_handle) != ESP_OK) {
   return false;
@@ -111,7 +155,9 @@ bool ETHSPIClass::begin(int mosi_io, int miso_io, int sclk_io, int cs_io, int in
  if(esp_eth_ioctl(eth_handle, ETH_CMD_S_MAC_ADDR, mac) != ESP_OK) {
   return false;
  }
- 
+
+#endif
+
  // attach Ethernet driver to TCP/IP stack
  if(esp_netif_attach(eth_netif_spi, esp_eth_new_netif_glue(eth_handle)) != ESP_OK) {
   return false;

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#if defined(HASP_USE_ETHSPI)
+#if defined(HASP_USE_ETHSPI) && defined(CONFIG_ETH_SPI_ETHERNET_W5500)
 
 #include <string.h>
 #include <stdlib.h>

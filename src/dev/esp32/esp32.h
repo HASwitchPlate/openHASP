@@ -90,6 +90,8 @@ class Esp32Device : public BaseDevice {
 #include "m5stackcore2.h"
 #elif defined(TWATCH)
 #include "twatch.h"
+#elif YCSM43P
+#include "YCSM43PDevice.h"
 #else
 using dev::Esp32Device;
 extern dev::Esp32Device haspDevice;
