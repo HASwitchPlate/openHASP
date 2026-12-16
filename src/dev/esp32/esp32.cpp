@@ -464,6 +464,9 @@ long Esp32Device::get_uptime()
 #warning Building for TTGo T-Watch
 #include "dev/esp32/twatch.h"
 
+#elif YCSM43P
+#include "dev/esp32/YCSM43PDevice.h"
+
 #else
 dev::Esp32Device haspDevice;
 #endif

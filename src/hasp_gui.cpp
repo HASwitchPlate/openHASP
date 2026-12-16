@@ -6,6 +6,10 @@
 #include "lv_drv_conf.h"
 #include "lv_fs_if.h"
 
+#ifdef YCSM43P
+#include "YCSM43P_IoExpander.h"
+#endif
+
 // Device Drivers
 #include "dev/device.h"
 #include "drv/tft/tft_driver.h"
@@ -157,6 +161,11 @@ IRAM_ATTR void gui_monitor_cb(lv_disp_drv_t* disp_drv, uint32_t time, uint32_t p
 
 IRAM_ATTR bool gui_touch_read(lv_indev_drv_t* indev_driver, lv_indev_data_t* data)
 {
+#ifdef YCSM43P
+    // As the YCSM43P ethernet CS pin in on the same Wire bus as touch, we need to wrap
+    // this in a mutex to make sure we don't clash
+    std::lock_guard<std::recursive_mutex> lock(YCSM43P_IoExpander::instance().getMutex());
+#endif
     return haspTouch.read(indev_driver, data);
 }
 
