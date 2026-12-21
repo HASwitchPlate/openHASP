@@ -309,15 +309,20 @@ void ArduinoGfx::show_info()
 
 void ArduinoGfx::splashscreen()
 {
-    uint8_t fg[]       = logoFgColor;
     uint8_t bg[]       = logoBgColor;
-    lv_color_t fgColor = lv_color_make(fg[0], fg[1], fg[2]);
     lv_color_t bgColor = lv_color_make(bg[0], bg[1], bg[2]);
-
     tft->fillScreen(bgColor.full);
+
     int x = (tft->width() - logoWidth) / 2;
     int y = (tft->height() - logoHeight) / 2;
+
+#ifdef BOOTLOGO_IS_16BitRGB
+   tft->draw16bitRGBBitmap(x, y, logoImage, logoWidth, logoHeight);
+#else
+    uint8_t fg[]       = logoFgColor;
+    lv_color_t fgColor = lv_color_make(fg[0], fg[1], fg[2]);
     tft->drawXBitmap(x, y, logoImage, logoWidth, logoHeight, fgColor.full);
+#endif
 }
 
 void ArduinoGfx::set_rotation(uint8_t rotation)
