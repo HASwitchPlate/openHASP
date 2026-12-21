@@ -111,6 +111,14 @@ void Arduino_PCA9535SWSPI::write16(uint16_t)
   // not implemented
 }
 
+void Arduino_PCA9535SWSPI::writeCommandBytes(uint8_t *data, uint32_t len)
+{
+  for (uint32_t i = 0; i < len; i++)
+  {
+    writeCommand(data[i]);
+  }
+}
+
 void Arduino_PCA9535SWSPI::writeRepeat(uint16_t p, uint32_t len)
 {
   // not implemented
