@@ -5,6 +5,9 @@
 #ifndef LV_FREETYPE_H
 #define LV_FREETYPE_H
 
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
 #ifdef __cplusplus
 extern "C" {
 #endif

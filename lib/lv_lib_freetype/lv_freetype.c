@@ -17,9 +17,11 @@
 #include FT_OUTLINE_H
 
 #include "lv_freetype.h"
+#if (LV_FREETYPE_CACHE_SIZE >= 0) && defined(ARDUINO_ARCH_ESP32)
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#endif
 
 #if CONFIG_FREERTOS_UNICORE
 #define ARDUINO_RUNNING_CORE 0
@@ -40,10 +42,12 @@
  *
  */
 
+#if LV_FREETYPE_CACHE_SIZE >= 0
 QueueHandle_t FTRequestQueue;
 QueueHandle_t FTResponseQueue;
 TaskHandle_t FTTaskHandle;
 void FT_loop_task(void* pvParameters);
+#endif
 
 typedef struct FT_glyph_dsc_request
 {
@@ -216,7 +220,11 @@ void lv_ft_font_destroy(lv_font_t* font)
 
 size_t lv_ft_freetype_high_watermark()
 {
+#if LV_FREETYPE_CACHE_SIZE >= 0
     return uxTaskGetStackHighWaterMark(FTTaskHandle);
+#else
+    return 0;
+#endif
 }
 
 /**********************
@@ -674,7 +682,11 @@ static bool lv_ft_font_init_nocache(lv_ft_info_t* info)
     lv_font_t* font = dsc->font;
     font->dsc       = dsc;
     // font->get_glyph_dsc = get_glyph_dsc_cb_nocache;
-    font->get_glyph_dsc    = get_glyph_dsc_cb;
+    #if (LV_FREETYPE_CACHE_SIZE >= 0) && defined(ARDUINO_ARCH_ESP32)
+    font->get_glyph_dsc = get_glyph_dsc_cb;
+    #else
+    font->get_glyph_dsc = get_glyph_dsc_cb_nocache;
+    #endif
     font->get_glyph_bitmap = get_glyph_bitmap_cb_nocache;
     font->line_height      = (face->size->metrics.height >> 6);
     font->base_line        = -(face->size->metrics.descender >> 6);

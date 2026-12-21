@@ -89,6 +89,55 @@ static bool mqttConnected  = false;
 
 int mqttPublish(const char* topic, const char* payload, size_t len, bool retain = false);
 
+std::string mqttNodeTopicTemplate = MQTT_PREFIX "/%hostname%/%topic%";
+std::string mqttGroupTopicTemplate;
+bool mqttNodeTopicConfigured = false;
+bool mqttGroupTopicConfigured = false;
+
+static void mqttReplaceAll(std::string& value, const std::string& search,
+                           const std::string& replacement)
+{
+    size_t pos = 0;
+    while((pos = value.find(search, pos)) != std::string::npos) {
+        value.replace(pos, search.length(), replacement);
+        pos += replacement.length();
+    }
+}
+
+static std::string mqttParseTopic(const std::string& format,
+                                  const char* subtopic, bool addSlash)
+{
+    std::string topic = format;
+
+    mqttReplaceAll(topic, "%hostname%", haspDevice.get_hostname());
+    mqttReplaceAll(topic, "%hwid%", haspDevice.get_hardware_id());
+    mqttReplaceAll(topic, "%topic%", subtopic ? subtopic : "");
+    mqttReplaceAll(topic, "%prefix%", MQTT_PREFIX);
+
+    if(addSlash && (topic.empty() || topic.back() != '/')) {
+        topic += "/";
+    }
+
+    return topic;
+}
+
+static void mqttUpdateTopics()
+{
+    if(!mqttNodeTopicConfigured) {
+        mqttNodeTopicTemplate = MQTT_PREFIX "/%hostname%/%topic%";
+    }
+
+    if(!mqttGroupTopicConfigured) {
+        mqttGroupTopicTemplate = MQTT_PREFIX "/" + mqttGroupName + "/%topic%";
+    }
+
+    mqttNodeTopic = mqttParseTopic(mqttNodeTopicTemplate, "", true);
+    mqttGroupTopic = mqttParseTopic(mqttGroupTopicTemplate, "", true);
+    mqttLwtTopic = mqttParseTopic(mqttNodeTopicTemplate, MQTT_TOPIC_LWT, false);
+}
+
+
+
 /* ===== Paho event callbacks ===== */
 
 static void onConnectFailure(void* context, MQTTAsync_failureData* response)
@@ -163,7 +212,7 @@ static void mqtt_message_cb(char* topic, char* payload, size_t length)
         dispatch_defer_command(topic, payload);
         return;
 
-#ifdef HASP_USE_BROADCAST
+#if HASP_USE_BROADCAST > 0
     } else if(topic == strstr_P(topic, PSTR(MQTT_PREFIX "/" MQTT_TOPIC_BROADCAST
                                                         "/"))) { // /" MQTT_TOPIC_BROADCAST "/ discovery topic
 
@@ -331,7 +380,7 @@ static void onConnect(void* context, MQTTAsync_successData* response)
     mqtt_subscribe(mqtt_client, topic.c_str());
 #endif
 
-#ifdef HASP_USE_BROADCAST
+#if HASP_USE_BROADCAST > 0
     topic = MQTT_PREFIX "/" MQTT_TOPIC_BROADCAST "/" MQTT_TOPIC_COMMAND "/#";
     mqtt_subscribe(mqtt_client, topic.c_str());
 #endif
@@ -424,18 +473,11 @@ void mqttStop()
 
 void mqttSetup()
 {
-    mqttNodeTopic = MQTT_PREFIX;
-    mqttNodeTopic += "/";
-    mqttNodeTopic += haspDevice.get_hostname();
-    mqttNodeTopic += "/";
+    mqttUpdateTopics();
 
-    mqttGroupTopic = MQTT_PREFIX;
-    mqttGroupTopic += "/";
-    mqttGroupTopic += mqttGroupName;
-    mqttGroupTopic += "/";
-
-    mqttLwtTopic = mqttNodeTopic;
-    mqttLwtTopic += MQTT_TOPIC_LWT;
+    LOG_INFO(TAG_MQTT, "Node topic: %s", mqttNodeTopic.c_str());
+    LOG_INFO(TAG_MQTT, "Group topic: %s", mqttGroupTopic.c_str());
+    LOG_INFO(TAG_MQTT, "LWT topic: %s", mqttLwtTopic.c_str());
 }
 
 IRAM_ATTR void mqttLoop() {};
@@ -531,7 +573,7 @@ bool mqttSetConfig(const JsonObject& settings)
         mqttGroupName = settings[FPSTR(FP_CONFIG_GROUP)].as<std::string>();
     }
 
-    if(mqttGroupName.length() == 0) {
+    if(mqttGroupName.empty()) {
         mqttGroupName = "plates";
         changed       = true;
     }
@@ -553,10 +595,21 @@ bool mqttSetConfig(const JsonObject& settings)
         mqttPassword = settings[FPSTR(FP_CONFIG_PASS)].as<const char*>();
     }
 
-    mqttNodeTopic = MQTT_PREFIX;
-    mqttNodeTopic += haspDevice.get_hostname();
-    mqttGroupTopic = MQTT_PREFIX;
-    mqttGroupTopic += mqttGroupName;
+    if(settings["topic"]["node"].is<const char*>()) {
+        std::string value = settings["topic"]["node"].as<const char*>();
+        changed |= mqttNodeTopicTemplate != value;
+        mqttNodeTopicTemplate = value;
+        mqttNodeTopicConfigured = true;
+    }
+
+    if(settings["topic"]["group"].is<const char*>()) {
+        std::string value = settings["topic"]["group"].as<const char*>();
+        changed |= mqttGroupTopicTemplate != value;
+        mqttGroupTopicTemplate = value;
+        mqttGroupTopicConfigured = true;
+    }
+
+    mqttUpdateTopics();
 
     return changed;
 }
